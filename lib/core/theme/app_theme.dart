@@ -4,12 +4,12 @@ import 'app_colors.dart';
 
 abstract final class AppTheme {
   static ThemeData get dark {
-    final textTheme = GoogleFonts.cairoTextTheme();
+    final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme();
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.background,
-      fontFamily: GoogleFonts.cairo().fontFamily,
+      fontFamily: GoogleFonts.ibmPlexSansArabic().fontFamily,
       colorScheme: const ColorScheme.light(
         primary: AppColors.turquoise,
         secondary: AppColors.navy,
@@ -19,8 +19,8 @@ abstract final class AppTheme {
         onSurface: AppColors.textDark,
       ),
       textTheme: textTheme.copyWith(
-        headlineLarge: textTheme.headlineLarge?.copyWith(color: AppColors.textDark,fontWeight: FontWeight.w900),
-        titleLarge: textTheme.titleLarge?.copyWith(color: AppColors.textDark,fontWeight: FontWeight.w800),
+        headlineLarge: textTheme.headlineLarge?.copyWith(color: AppColors.textDark,fontWeight: FontWeight.w600),
+        titleLarge: textTheme.titleLarge?.copyWith(color: AppColors.textDark,fontWeight: FontWeight.w600),
         bodyLarge: textTheme.bodyLarge?.copyWith(color: AppColors.textDark),
         bodyMedium: textTheme.bodyMedium?.copyWith(color: AppColors.textMutedDark),
       ),
@@ -34,8 +34,8 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),borderSide: const BorderSide(color: Color(0xFFE2EAF0))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),borderSide: const BorderSide(color: Color(0xFFE2EAF0))),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),borderSide: const BorderSide(color: Color(0xFFE8DDE0))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),borderSide: const BorderSide(color: Color(0xFFE8DDE0))),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),borderSide: const BorderSide(color: AppColors.turquoise,width: 1.5)),
       ),
     );
