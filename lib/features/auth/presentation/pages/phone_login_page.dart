@@ -49,11 +49,12 @@ class _PhoneLoginPageState extends State<PhoneLoginPage> {
 
       if (snapshot.exists) {
         final data = Map<String, dynamic>.from(snapshot.value as Map);
-        RiderSession.setUser(
+        await RiderSession.setUser(
           key: normalizedPhone,
           phoneNumber: (data['phone'] ?? phone).toString(),
           riderName: (data['name'] ?? 'مستخدم Yalla Go').toString(),
         );
+        if (!mounted) return;
         Navigator.pushNamedAndRemoveUntil(
           context,
           AppRoutes.home,
