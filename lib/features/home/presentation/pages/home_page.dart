@@ -172,7 +172,7 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       TileLayer(
                         urlTemplate:
-                            'https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=a8769512c31849feb34e29d5083b7ce9',
+                            'https://maps.geoapify.com/v1/tile/dark-matter/{z}/{x}/{y}.png?apiKey=a8769512c31849feb34e29d5083b7ce9',
                         userAgentPackageName: 'com.example.yalla_go',
                         maxNativeZoom: 20,
                       ),
