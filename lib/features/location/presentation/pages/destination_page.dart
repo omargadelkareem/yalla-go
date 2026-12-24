@@ -10,7 +10,8 @@ import 'package:http/http.dart' as http;
 import '../../../ride/presentation/pages/ride_options_page.dart';
 
 class DestinationPage extends StatefulWidget {
-  const DestinationPage({super.key});
+  const DestinationPage({super.key, this.initialPosition});
+  final Position? initialPosition;
 
   @override
   State<DestinationPage> createState() => _DestinationPageState();
@@ -19,8 +20,9 @@ class DestinationPage extends StatefulWidget {
 class _DestinationPageState extends State<DestinationPage> {
   final MapController mapController = MapController();
   bool mapReady = false;
-  LatLng mapCenter = const LatLng(26.5569, 31.6948);
-  final pickupController = TextEditingController(text: 'موقعي الحالي - سوهاج');
+  LatLng mapCenter = const LatLng(26.8, 30.8);
+  LatLng? pickupPoint;
+  final pickupController = TextEditingController();
   final destinationController = TextEditingController();
   bool editingPickup = false;
   bool locating = false;
@@ -29,16 +31,7 @@ class _DestinationPageState extends State<DestinationPage> {
   bool searchingPlaces = false;
   List<_PlaceResult> liveResults = [];
 
-  final List<String> places = const [
-    'جامعة سوهاج الجديدة',
-    'جامعة سوهاج القديمة',
-    'ميدان الثقافة - سوهاج',
-    'ميدان العروبة - سوهاج',
-    'محطة قطار سوهاج',
-    'مستشفى سوهاج الجامعي',
-    'كورنيش النيل - سوهاج',
-    'شارع الجمهورية - سوهاج',
-  ];
+
 
   TextEditingController get activeController =>
       editingPickup ? pickupController : destinationController;
@@ -46,10 +39,7 @@ class _DestinationPageState extends State<DestinationPage> {
   List<_PlaceResult> get results {
     final query = activeController.text.trim();
     if (query.isEmpty) {
-      return places
-          .take(4)
-          .map((name) => _PlaceResult(name: name))
-          .toList();
+      return [];
     }
     return liveResults;
   }
@@ -82,14 +72,13 @@ class _DestinationPageState extends State<DestinationPage> {
         'limit': '10',
         'countrycodes': 'eg',
         'accept-language': 'ar,en',
-        // Bias results to Sohag while still allowing nearby governorate results
-        // when OSM has incomplete local tagging.
-        'viewbox': '31.25,27.10,32.20,25.95',
+        if (pickupPoint != null)
+          'viewbox': '${pickupPoint!.longitude - .25},${pickupPoint!.latitude + .25},${pickupPoint!.longitude + .25},${pickupPoint!.latitude - .25}',
       });
       final response = await http.get(
         uri,
         headers: const {
-          'User-Agent': 'YallaGo/1.0 (Sohag ride app)',
+          'User-Agent': 'YallaGo/1.0',
           'Accept-Language': 'ar',
         },
       );
@@ -127,7 +116,15 @@ class _DestinationPageState extends State<DestinationPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => useCurrentLocation());
+    final initial = widget.initialPosition;
+    if (initial != null) {
+      currentPosition = initial;
+      pickupPoint = LatLng(initial.latitude, initial.longitude);
+      mapCenter = pickupPoint!;
+      pickupController.text = 'موقعي الحالي';
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => useCurrentLocation());
+    }
   }
 
   @override
@@ -169,6 +166,7 @@ class _DestinationPageState extends State<DestinationPage> {
       const settings = LocationSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
+        timeLimit: Duration(seconds: 25),
       );
       final position = await Geolocator.getCurrentPosition(
         locationSettings: settings,
@@ -180,6 +178,7 @@ class _DestinationPageState extends State<DestinationPage> {
         pickupController.text = 'موقعي الحالي';
         editingPickup = false;
         mapCenter = LatLng(position.latitude, position.longitude);
+        pickupPoint = mapCenter;
       });
       if (mapReady) {
         mapController.move(mapCenter, 16.5);
@@ -207,6 +206,11 @@ class _DestinationPageState extends State<DestinationPage> {
   }
 
   void selectPlace(_PlaceResult place) {
+    if (place.latitude == null || place.longitude == null) return;
+    if (!editingPickup && pickupPoint == null) {
+      _showLocationMessage('حدد نقطة الانطلاق أولاً');
+      return;
+    }
     setState(() {
       activeController.text = place.name;
       if (place.latitude != null && place.longitude != null) {
@@ -219,7 +223,7 @@ class _DestinationPageState extends State<DestinationPage> {
       mapController.move(mapCenter, 16.5);
     }
     if (editingPickup) {
-      setState(() => editingPickup = false);
+      setState(() { pickupPoint = mapCenter; editingPickup = false; liveResults = []; });
       return;
     }
     Navigator.push(
@@ -228,8 +232,8 @@ class _DestinationPageState extends State<DestinationPage> {
         builder: (_) => RideOptionsPage(
           pickup: pickupController.text.trim(),
           destination: destinationController.text.trim(),
-          pickupLatitude: currentPosition?.latitude,
-          pickupLongitude: currentPosition?.longitude,
+          pickupLatitude: pickupPoint?.latitude,
+          pickupLongitude: pickupPoint?.longitude,
           destinationLatitude: place.latitude,
           destinationLongitude: place.longitude,
         ),
@@ -248,12 +252,12 @@ class _DestinationPageState extends State<DestinationPage> {
               mapController: mapController,
               options: MapOptions(
                 initialCenter: mapCenter,
-                initialZoom: 13.5,
+                initialZoom: pickupPoint == null ? 6 : 16.5,
                 minZoom: 4,
                 maxZoom: 19,
                 onMapReady: () {
                   mapReady = true;
-                  if (currentPosition != null) {
+                  if (pickupPoint != null) {
                     mapController.move(mapCenter, 16.5);
                   }
                 },
@@ -404,7 +408,7 @@ class _DestinationPageState extends State<DestinationPage> {
                       alignment: Alignment.centerRight,
                       child: Text(
                         activeController.text.trim().isEmpty
-                            ? 'أماكن مقترحة'
+                            ? 'ابحث عن وجهتك'
                             : 'نتائج البحث',
                         textDirection: TextDirection.rtl,
                         style: const TextStyle(
@@ -426,7 +430,7 @@ class _DestinationPageState extends State<DestinationPage> {
                           : results.isEmpty
                               ? const Center(
                                   child: Text(
-                                    'لا توجد نتائج في سوهاج',
+                                    'ابحث عن اسم المكان أو اختر نقطة الانطلاق',
                                     textDirection: TextDirection.rtl,
                                     style: TextStyle(color: Color(0xFF817A70)),
                                   ),
