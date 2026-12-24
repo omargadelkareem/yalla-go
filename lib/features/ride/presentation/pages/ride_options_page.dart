@@ -367,7 +367,7 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
           ),
           if (activeRideId != null)
             Positioned.fill(child: Material(
-              color: Colors.black54,
+              color: const Color(0xB3062B46),
               child: SafeArea(child: Center(child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: _LiveOffersSheet(rideId: activeRideId!, destination: widget.destination, vehicleType: selected),
@@ -514,12 +514,12 @@ class _LiveOffersSheetState extends State<_LiveOffersSheet> {
   void dispose() { _timer?.cancel(); _subscription?.cancel(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Container(
-    width: 340, padding: const EdgeInsets.all(24),
+    width: 360, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28)),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(width: 132, height: 132, child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
-        CircularProgressIndicator(value: _secondsLeft / 60, strokeWidth: 7, backgroundColor: const Color(0xFFE7F0F2), color: AppColors.turquoise),
-        Center(child: Text('${(_secondsLeft ~/ 60).toString().padLeft(2,'0')}:${(_secondsLeft % 60).toString().padLeft(2,'0')}', style: const TextStyle(color: AppColors.navy, fontSize: 32, fontWeight: FontWeight.w900))),
+      SizedBox(width: 180, height: 180, child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
+        CircularProgressIndicator(value: _secondsLeft / 60, strokeWidth: 9, backgroundColor: const Color(0xFFE7F0F2), color: AppColors.turquoise),
+        Center(child: Text('${(_secondsLeft ~/ 60).toString().padLeft(2,'0')}:${(_secondsLeft % 60).toString().padLeft(2,'0')}', style: const TextStyle(color: AppColors.navy, fontSize: 48, fontWeight: FontWeight.w900))),
       ])),
       const SizedBox(height: 24),
       Text(_secondsLeft == 0 ? 'لا يوجد كابتن متاح حالياً' : 'جاري البحث عن كابتن', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.navy, fontSize: 19, fontWeight: FontWeight.w800)),
