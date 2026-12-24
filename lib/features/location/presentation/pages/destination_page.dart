@@ -27,6 +27,8 @@ class _DestinationPageState extends State<DestinationPage> {
   bool editingPickup = false;
   bool locating = false;
   Position? currentPosition;
+  static const apiKey = String.fromEnvironment('GEOAPIFY_API_KEY');
+  Timer? searchDebounce;
   int addressRequest = 0;
   int searchRequest = 0;
   bool resolvingAddress = false;
@@ -48,40 +50,38 @@ class _DestinationPageState extends State<DestinationPage> {
   }
 
   void onSearchChanged(String value) {
-    addressRequest++;
+    searchDebounce?.cancel();
+    if (editingPickup) addressRequest++;
     searchRequest++;
     setState(() {
       liveResults = [];
       searchingPlaces = false;
       searchError = null;
-      resolvingAddress = false;
-      if (editingPickup) pickupPoint = null;
+      if (editingPickup) { resolvingAddress = false; pickupPoint = null; }
     });
+    final query = value.trim();
+    if (query.length >= 3) {
+      searchDebounce = Timer(const Duration(milliseconds: 650), () => _searchPlaces(query));
+    }
   }
 
   Future<String> _addressFor(LatLng point) async {
     try {
-      final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
+      final uri = Uri.https('api.geoapify.com', '/v1/geocode/reverse', {
         'lat': point.latitude.toString(),
         'lon': point.longitude.toString(),
-        'format': 'jsonv2',
-        'zoom': '18',
-        'accept-language': 'ar,en',
+        'lang': 'ar',
+        'format': 'json',
+        'apiKey': apiKey,
       });
-      final response = await http.get(uri, headers: const {
-        'User-Agent': 'YallaGo/1.0',
-        'Accept-Language': 'ar',
-      }).timeout(const Duration(seconds: 12));
+      final response = await http.get(uri).timeout(const Duration(seconds: 12));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String,dynamic>;
-        final address = data['address'] as Map<String,dynamic>? ?? {};
-        final parts = <String>{
-          for (final key in ['road','neighbourhood','suburb','village','town','city','state'])
-            if (address[key] != null && address[key].toString().isNotEmpty) address[key].toString(),
-        };
-        if (parts.isNotEmpty) return parts.take(4).join('، ');
-        final display = data['display_name']?.toString();
-        if (display != null && display.isNotEmpty) return display;
+        final results = data['results'] as List<dynamic>? ?? [];
+        if (results.isNotEmpty) {
+          final name = results.first['formatted']?.toString();
+          if (name != null && name.isNotEmpty) return name;
+        }
       }
     } catch (_) {}
     return 'نقطة على الخريطة (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
@@ -116,50 +116,35 @@ class _DestinationPageState extends State<DestinationPage> {
     final request = ++searchRequest;
     setState(() { searchingPlaces = true; searchError = null; });
     try {
-      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
-        'q': query,
-        'format': 'jsonv2',
-        'addressdetails': '1',
-        'namedetails': '1',
-        'limit': '20',
-        'countrycodes': 'eg',
-        'accept-language': 'ar,en',
-        if (pickupPoint != null)
-          'viewbox': '${pickupPoint!.longitude - .25},${pickupPoint!.latitude + .25},${pickupPoint!.longitude + .25},${pickupPoint!.latitude - .25}',
+      if (apiKey.isEmpty) throw StateError('Missing API key');
+      final bias = pickupPoint ?? (currentPosition == null ? null : LatLng(currentPosition!.latitude, currentPosition!.longitude));
+      final uri = Uri.https('api.geoapify.com', '/v1/geocode/autocomplete', {
+        'text': query,
+        'format': 'json',
+        'lang': 'ar',
+        'limit': '10',
+        'filter': 'countrycode:eg',
+        if (bias != null) 'bias': 'proximity:${bias.longitude},${bias.latitude}',
+        'apiKey': apiKey,
       });
-      final response = await http.get(
-        uri,
-        headers: const {
-          'User-Agent': 'YallaGo/1.0',
-          'Accept-Language': 'ar',
-        },
-      ).timeout(const Duration(seconds: 12));
-      if (response.statusCode != 200) {
-        throw Exception('place search failed');
-      }
-      final data = jsonDecode(response.body) as List<dynamic>;
-      final found = data.map((item) {
-        final map = item as Map<String, dynamic>;
-        final names = map['namedetails'] as Map<String, dynamic>?;
-        final shortName = (names?['name:ar'] ??
-                names?['name'] ??
-                map['name'] ??
-                map['display_name'] ??
-                query)
-            .toString();
-        final displayName = (map['display_name'] ?? shortName).toString();
+      final response = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) throw Exception('place search failed');
+      final data = jsonDecode(response.body) as Map<String,dynamic>;
+      final found = (data['results'] as List<dynamic>? ?? []).map((item) {
+        final map = item as Map<String,dynamic>;
+        final name = (map['name'] ?? map['address_line1'] ?? map['formatted'] ?? query).toString();
         return _PlaceResult(
-          name: shortName,
-          subtitle: displayName == shortName ? null : displayName,
-          latitude: double.tryParse((map['lat'] ?? '').toString()),
-          longitude: double.tryParse((map['lon'] ?? '').toString()),
+          name: name,
+          subtitle: map['formatted']?.toString(),
+          latitude: (map['lat'] as num?)?.toDouble(),
+          longitude: (map['lon'] as num?)?.toDouble(),
         );
       }).where((item) => item.latitude != null && item.longitude != null).toList();
       if (!mounted || request != searchRequest || activeController.text.trim() != query) return;
       setState(() => liveResults = found);
     } catch (_) {
       if (!mounted || request != searchRequest) return;
-      setState(() { liveResults = []; searchError = 'تعذر البحث، حاول مرة أخرى أو حدد المكان على الخريطة'; });
+      setState(() { liveResults = []; searchError = apiKey.isEmpty ? 'مفتاح خدمة الخرائط غير مهيأ' : 'تعذر البحث، حاول مرة أخرى أو حدد المكان على الخريطة'; });
     } finally {
       if (mounted && request == searchRequest) setState(() => searchingPlaces = false);
     }
@@ -182,6 +167,7 @@ class _DestinationPageState extends State<DestinationPage> {
 
   @override
   void dispose() {
+    searchDebounce?.cancel();
     addressRequest++;
     searchRequest++;
     pickupController.dispose();
@@ -229,7 +215,7 @@ class _DestinationPageState extends State<DestinationPage> {
       if (!mounted) return;
       setState(() {
         currentPosition = position;
-        pickupController.text = 'موقعي الحالي';
+        pickupController.text = 'جاري تحديد العنوان...';
         editingPickup = false;
         mapCenter = LatLng(position.latitude, position.longitude);
         pickupPoint = mapCenter;
@@ -266,6 +252,7 @@ class _DestinationPageState extends State<DestinationPage> {
       _showLocationMessage('حدد نقطة الانطلاق أولاً');
       return;
     }
+    searchDebounce?.cancel();
     addressRequest++;
     searchRequest++;
     setState(() {
@@ -446,7 +433,7 @@ class _DestinationPageState extends State<DestinationPage> {
                       hint: 'من أين؟',
                       icon: Icons.my_location_rounded,
                       active: editingPickup,
-                      onTap: () { searchRequest++; setState(() { editingPickup = true; liveResults = []; searchingPlaces = false; searchError = null; }); },
+                      onTap: () { searchDebounce?.cancel(); searchRequest++; setState(() { editingPickup = true; liveResults = []; searchingPlaces = false; searchError = null; }); },
                       onChanged: onSearchChanged,
                     ),
                     const SizedBox(height: 9),
