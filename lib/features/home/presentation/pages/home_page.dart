@@ -199,7 +199,7 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       TileLayer(
                         urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                         userAgentPackageName: 'com.example.yalla_go',
                         maxNativeZoom: 19,
                       ),
@@ -220,6 +220,7 @@ class _HomePageState extends State<HomePage> {
                       RichAttributionWidget(
                         attributions: const [
                           TextSourceAttribution('OpenStreetMap contributors'),
+                          TextSourceAttribution('CARTO'),
                         ],
                       ),
                     ],
