@@ -37,6 +37,7 @@ class _HomePageState extends State<HomePage> {
     if (!mounted || locating) return;
     setState(() {
       locating = true;
+      currentPosition = null;
       locationText = 'جاري تحديد موقعك...';
     });
 
@@ -78,7 +79,7 @@ class _HomePageState extends State<HomePage> {
       }
 
       const settings = LocationSettings(
-        accuracy: LocationAccuracy.high,
+        accuracy: LocationAccuracy.best,
         distanceFilter: 0,
         timeLimit: Duration(seconds: 25),
       );
@@ -87,6 +88,10 @@ class _HomePageState extends State<HomePage> {
       );
 
       if (!mounted) return;
+      if (position.accuracy > 150 || DateTime.now().difference(position.timestamp).abs() > const Duration(minutes: 2)) {
+        throw StateError('Location fix is not accurate or fresh');
+      }
+      debugPrint('Yalla Go GPS: ${position.latitude}, ${position.longitude}; accuracy=${position.accuracy}m');
       setState(() {
         currentPosition = position;
         locating = false;
