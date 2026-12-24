@@ -157,7 +157,7 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.yalla_go',
                   maxNativeZoom: 19,
                 ),
@@ -206,6 +206,7 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
                 RichAttributionWidget(
                   attributions: const [
                     TextSourceAttribution('OpenStreetMap contributors'),
+                          TextSourceAttribution('CARTO'),
                   ],
                 ),
               ],
