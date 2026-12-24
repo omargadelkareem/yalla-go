@@ -22,7 +22,11 @@ class YallaGoLogo extends StatelessWidget {
         SizedBox(
           width: size,
           height: size,
-          child: CustomPaint(painter: _LogoPainter()),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(size * .18),
+            child: Image.asset('assets/brand/logo_mark.jpg', fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => CustomPaint(painter: _LogoPainter())),
+          ),
         ),
         if (showName) ...[
           SizedBox(height: size * .14),
