@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/session/rider_session.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/yalla_go_logo.dart';
@@ -22,7 +23,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     _scale = Tween<double>(begin: .88,end: 1).animate(CurvedAnimation(parent: _controller,curve: Curves.easeOutBack));
     _controller.forward();
     Future.delayed(const Duration(milliseconds: 1900), () {
-      if (mounted) Navigator.pushReplacementNamed(context, AppRoutes.onboarding);
+      if (mounted) Navigator.pushReplacementNamed(context, RiderSession.hasUser ? AppRoutes.home : RiderSession.onboardingSeen ? AppRoutes.welcome : AppRoutes.onboarding);
     });
   }
 
