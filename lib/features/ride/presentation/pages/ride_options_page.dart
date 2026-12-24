@@ -76,7 +76,7 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
     }
 
     try {
-      const apiKey = String.fromEnvironment('GEOAPIFY_API_KEY');
+      const apiKey = String.fromEnvironment('GEOAPIFY_API_KEY', defaultValue: 'a8769512c31849feb34e29d5083b7ce9');
       if (apiKey.isEmpty) throw StateError('Missing API key');
       final uri = Uri.https('api.geoapify.com', '/v1/routing', {
         'waypoints': '$pickupLat,$pickupLon|$destinationLat,$destinationLon',
