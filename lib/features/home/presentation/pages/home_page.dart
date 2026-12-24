@@ -136,51 +136,25 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       drawer: Drawer(
-        backgroundColor: AppColors.white,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                child: Row(
-                  textDirection: TextDirection.rtl,
-                  children: [
-                    const CircleAvatar(
-                      radius: 27,
-                      backgroundColor: Color(0xFF171817),
-                      child: Icon(Icons.person_rounded, color: Color(0xFFFFFBF5)),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          RiderSession.name ?? 'مستخدم Yalla Go',
-                          textDirection: TextDirection.rtl,
-                          style: const TextStyle(color: Color(0xFF171817), fontWeight: FontWeight.w900),
-                        ),
-                        Text(
-                          RiderSession.phone ?? '',
-                          style: const TextStyle(color: Color(0xFF817A70), fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(color: Color(0xFFE7E0D6)),
-              _DrawerItem(icon: Icons.history_rounded, label: 'رحلاتي', page: TripHistoryPage()),
-              _DrawerItem(icon: Icons.person_outline_rounded, label: 'حسابي', page: ProfilePage()),
-              _DrawerItem(icon: Icons.notifications_none_rounded, label: 'الإشعارات', page: NotificationsPage()),
-              _DrawerItem(icon: Icons.support_agent_rounded, label: 'المساعدة والدعم', page: SupportPage()),
-              const Spacer(),
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('Yalla Go', style: TextStyle(color: Color(0xFF817A70), fontSize: 11)),
-              ),
-            ],
-          ),
-        ),
+        width: 310,
+        backgroundColor: Colors.white,
+        child: SafeArea(child: Column(children: [
+          Container(width: double.infinity, padding: const EdgeInsets.all(24),
+            decoration: const BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.only(bottomRight: Radius.circular(28))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const YallaGoLogo(size: 48, darkBackground: true),
+              const SizedBox(height: 20),
+              Text(RiderSession.name ?? 'مستخدم Yalla Go', textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+              Text(RiderSession.phone ?? '', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            ])),
+          Expanded(child: ListView(padding: const EdgeInsets.all(14), children: [
+            _DrawerItem(icon: Icons.history_rounded, label: 'رحلاتي', page: TripHistoryPage()),
+            _DrawerItem(icon: Icons.person_outline_rounded, label: 'حسابي', page: ProfilePage()),
+            _DrawerItem(icon: Icons.notifications_none_rounded, label: 'الإشعارات', page: NotificationsPage()),
+            _DrawerItem(icon: Icons.support_agent_rounded, label: 'المساعدة والدعم', page: SupportPage()),
+          ])),
+          const Padding(padding: EdgeInsets.all(20), child: Text('Yalla Go', style: TextStyle(color: Colors.grey, fontSize: 12))),
+        ])),
       ),
       backgroundColor: AppColors.background,
       body: Column(
@@ -306,12 +280,12 @@ class _HomePageState extends State<HomePage> {
                   ),
                   const SizedBox(height: 17),
                   Text(
-                    '👋 أهلاً بيك، ${RiderSession.name ?? 'صاحبنا'}',
+                    'أهلاً بيك، ${RiderSession.name ?? 'صاحبنا'}',
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       color: Color(0xFF171817),
-                      fontSize: 24,
+                      fontSize: 20,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -322,7 +296,7 @@ class _HomePageState extends State<HomePage> {
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       color: Color(0xFF6E675E),
-                      fontSize: 14,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -356,7 +330,7 @@ class _HomePageState extends State<HomePage> {
                                 textDirection: TextDirection.rtl,
                                 style: TextStyle(
                                   color: Color(0xFF777168),
-                                  fontSize: 14,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
@@ -365,7 +339,11 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 15),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    for (final item in [('car.jpg', 'عربية'), ('motorcycle.jpg', 'موتوسيكل')])
+                      Expanded(child: InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DestinationPage(initialPosition: currentPosition))), child: Column(children: [Image.asset('assets/images/${item.$1}', height: 48, fit: BoxFit.contain), Text(item.$2, style: const TextStyle(fontSize: 12, color: AppColors.navy, fontWeight: FontWeight.w700))]))),
+                  ]),
                 ],
               ),
             ),
