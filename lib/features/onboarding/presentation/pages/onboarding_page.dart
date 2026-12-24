@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/session/rider_session.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/yalla_go_logo.dart';
@@ -35,9 +36,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
     ),
   ];
 
+  Future<void> _finish() async {
+    await RiderSession.markOnboardingSeen();
+    if (mounted) Navigator.pushReplacementNamed(context, AppRoutes.welcome);
+  }
+
   void _next() {
     if (_index == _pages.length - 1) {
-      Navigator.pushReplacementNamed(context, AppRoutes.welcome);
+      _finish();
       return;
     }
     _controller.nextPage(
@@ -65,10 +71,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   const YallaGoLogo(size: 38),
                   const Spacer(),
                   TextButton(
-                    onPressed: () => Navigator.pushReplacementNamed(
-                      context,
-                      AppRoutes.welcome,
-                    ),
+                    onPressed: _finish,
                     child: const Text(
                       'تخطي',
                       textDirection: TextDirection.rtl,
