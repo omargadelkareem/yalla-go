@@ -55,13 +55,13 @@ class _DestinationPageState extends State<DestinationPage> {
     searchRequest++;
     setState(() {
       liveResults = [];
-      searchingPlaces = false;
+      searchingPlaces = value.trim().length >= 2;
       searchError = null;
       if (editingPickup) { resolvingAddress = false; pickupPoint = null; }
     });
     final query = value.trim();
-    if (query.length >= 3) {
-      searchDebounce = Timer(const Duration(milliseconds: 650), () => _searchPlaces(query));
+    if (query.length >= 2) {
+      searchDebounce = Timer(const Duration(milliseconds: 350), () => _searchPlaces(query));
     }
   }
 
@@ -112,7 +112,7 @@ class _DestinationPageState extends State<DestinationPage> {
   }
 
   Future<void> _searchPlaces(String query) async {
-    if (!mounted || query.trim().length < 2 || searchingPlaces) return;
+    if (!mounted || query.trim().length < 2) return;
     final request = ++searchRequest;
     setState(() { searchingPlaces = true; searchError = null; });
     try {
@@ -290,7 +290,7 @@ class _DestinationPageState extends State<DestinationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F1E8),
+      backgroundColor: const Color(0xFFF4F7F9),
       body: Stack(
         children: [
           Positioned.fill(
@@ -315,7 +315,7 @@ class _DestinationPageState extends State<DestinationPage> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.yalla_go',
                   maxNativeZoom: 19,
                 ),
@@ -336,6 +336,7 @@ class _DestinationPageState extends State<DestinationPage> {
                 RichAttributionWidget(
                   attributions: const [
                     TextSourceAttribution('OpenStreetMap contributors'),
+                          TextSourceAttribution('CARTO'),
                   ],
                 ),
               ],
@@ -347,7 +348,7 @@ class _DestinationPageState extends State<DestinationPage> {
               child: Align(
                 alignment: Alignment.topLeft,
                 child: Material(
-                  color: const Color(0xFFFFFBF5),
+                  color: Colors.white,
                   shape: const CircleBorder(),
                   elevation: 3,
                   child: IconButton(
@@ -433,7 +434,7 @@ class _DestinationPageState extends State<DestinationPage> {
                       hint: 'من أين؟',
                       icon: Icons.my_location_rounded,
                       active: editingPickup,
-                      onTap: () { searchDebounce?.cancel(); searchRequest++; setState(() { editingPickup = true; liveResults = []; searchingPlaces = false; searchError = null; }); },
+                      onTap: () { if (editingPickup) return; searchDebounce?.cancel(); searchRequest++; setState(() { editingPickup = true; liveResults = []; searchingPlaces = false; searchError = null; }); },
                       onChanged: onSearchChanged,
                     ),
                     const SizedBox(height: 9),
@@ -449,8 +450,7 @@ class _DestinationPageState extends State<DestinationPage> {
                     const SizedBox(height: 8),
                     Row(children: [
                       Expanded(child: OutlinedButton(onPressed: resolvingAddress || locating ? null : _confirmMapPoint, child: Text(editingPickup || pickupPoint == null ? 'تأكيد نقطة الانطلاق' : 'تحديد الوجهة من الخريطة'))),
-                      const SizedBox(width: 8),
-                      FilledButton(onPressed: searchingPlaces ? null : () => _searchPlaces(activeController.text.trim()), child: const Text('بحث')),
+
                     ]),
                     const SizedBox(height: 8),
                     Align(
@@ -479,7 +479,7 @@ class _DestinationPageState extends State<DestinationPage> {
                           : results.isEmpty
                               ? Center(
                                   child: Text(
-                                    searchError ?? 'اكتب اسم المكان واضغط بحث، أو حدده على الخريطة',
+                                    searchError ?? 'اكتب اسم المكان أو حدده على الخريطة',
                                     textDirection: TextDirection.rtl,
                                     style: const TextStyle(color: Color(0xFF817A70)),
                                   ),
@@ -502,7 +502,7 @@ class _DestinationPageState extends State<DestinationPage> {
                                     width: 38,
                                     height: 38,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF1ECE4),
+                                      color: const Color(0xFFF1F5F7),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: const Icon(
@@ -590,7 +590,7 @@ class _LocationField extends StatelessWidget {
         hintTextDirection: TextDirection.rtl,
         hintStyle: const TextStyle(color: Color(0xFF817A70)),
         suffixIcon: Icon(icon,
-            color: active ? const Color(0xFFB98B52) : const Color(0xFF817A70)),
+            color: active ? const Color(0xFF08B8C5) : const Color(0xFF817A70)),
         filled: true,
         fillColor: const Color(0xFFF1ECE4),
         contentPadding:
