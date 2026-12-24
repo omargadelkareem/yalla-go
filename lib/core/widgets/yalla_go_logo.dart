@@ -24,7 +24,7 @@ class YallaGoLogo extends StatelessWidget {
           height: size,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(size * .18),
-            child: Image.asset('assets/brand/logo_mark.jpg', fit: BoxFit.contain,
+            child: Image.asset('assets/images/logo_mark.jpg', fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => CustomPaint(painter: _LogoPainter())),
           ),
         ),
