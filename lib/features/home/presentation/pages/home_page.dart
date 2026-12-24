@@ -4,6 +4,7 @@ import '../../../../core/session/rider_session.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/yalla_go_logo.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../../../core/location/fresh_location.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -78,14 +79,7 @@ class _HomePageState extends State<HomePage> {
         return;
       }
 
-      const settings = LocationSettings(
-        accuracy: LocationAccuracy.best,
-        distanceFilter: 0,
-        timeLimit: Duration(seconds: 25),
-      );
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: settings,
-      );
+      final position = await FreshLocation.acquire();
 
       if (!mounted) return;
       if (position.accuracy > 150 || DateTime.now().difference(position.timestamp).abs() > const Duration(minutes: 2)) {
