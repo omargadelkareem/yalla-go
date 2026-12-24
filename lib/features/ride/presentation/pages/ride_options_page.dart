@@ -325,32 +325,8 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
                       onTap: () => setState(() => selected = 'car'),
                     ),
                     const SizedBox(height: 13),
-                    const Row(
-                      textDirection: TextDirection.rtl,
-                      children: [
-                        Icon(Icons.info_outline_rounded,
-                            size: 15, color: Color(0xFF9A9388)),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'السعر استرشادي، والكباتن هيبعتوا عروضهم بعد الطلب.',
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              color: Color(0xFF817A70),
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    if (activeRideId != null)
-                      _LiveOffersSheet(
-                        rideId: activeRideId!,
-                        destination: widget.destination,
-                        vehicleType: selected,
-                      )
-                    else
+                    const SizedBox(height: 12),
+                    if (activeRideId == null)
                       SizedBox(
                       width: double.infinity,
                       height: 56,
@@ -389,6 +365,14 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
               ),
             ),
           ),
+          if (activeRideId != null)
+            Positioned.fill(child: Material(
+              color: Colors.black54,
+              child: SafeArea(child: Center(child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _LiveOffersSheet(rideId: activeRideId!, destination: widget.destination, vehicleType: selected),
+              ))),
+            )),
         ],
       ),
     );
@@ -427,6 +411,8 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
         'durationMinutes': durationMinutes!.ceil(),
         'vehicleType': selected,
         'indicativePrice': price,
+        'fixedPrice': price,
+        'pricingMode': 'fixed',
         'status': 'searching',
         'createdAt': ServerValue.timestamp,
       });
@@ -470,376 +456,81 @@ class _LiveOffersSheet extends StatefulWidget {
 class _LiveOffersSheetState extends State<_LiveOffersSheet> {
   Timer? _timer;
   int _secondsLeft = 60;
-
+  bool _opening = false;
+  bool _busy = false;
+  StreamSubscription<DatabaseEvent>? _subscription;
+  DatabaseReference get _ref => FirebaseDatabase.instance.ref('rideRequests/${widget.rideId}');
   @override
   void initState() {
     super.initState();
     _startCountdown();
+    _subscription = _ref.onValue.listen((event) {
+      final data = event.snapshot.value;
+      if (!mounted || _opening || data is! Map || data['status'] != 'accepted') return;
+      _opening = true;
+      _timer?.cancel();
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CaptainArrivingPage(
+        captainName: (data['acceptedDriverName'] ?? 'كابتن Yalla Go').toString(),
+        vehicle: (data['acceptedVehicle'] ?? 'مركبة').toString(),
+        eta: '--',
+        price: '${data['fixedPrice'] ?? data['indicativePrice']} ج',
+        rating: (data['acceptedDriverRating'] as num?)?.toDouble() ?? 5,
+        destination: widget.destination, vehicleType: widget.vehicleType,
+      )));
+    });
   }
-
   void _startCountdown() {
     _timer?.cancel();
-    setState(() => _secondsLeft = 60);
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    final deadline = DateTime.now().add(const Duration(seconds: 60));
+    _secondsLeft = 60;
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (timer) {
       if (!mounted) return;
-      if (_secondsLeft <= 1) {
-        timer.cancel();
-        setState(() => _secondsLeft = 0);
-      } else {
-        setState(() => _secondsLeft--);
-      }
+      final remaining = (deadline.difference(DateTime.now()).inMilliseconds / 1000).ceil().clamp(0, 60).toInt();
+      if (remaining != _secondsLeft) setState(() => _secondsLeft = remaining);
+      if (remaining == 0) { timer.cancel(); _expire(); }
     });
   }
-
+  Future<void> _expire() async {
+    try { await _ref.runTransaction((raw) {
+      if (raw is! Map || raw['status'] != 'searching') return Transaction.abort();
+      return Transaction.success({...raw, 'status': 'expired'});
+    }); } catch (_) {}
+  }
+  Future<void> _action(bool retry) async {
+    if (_busy || _opening) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _ref.runTransaction((raw) {
+        if (raw is! Map || !['searching','expired'].contains(raw['status'])) return Transaction.abort();
+        return Transaction.success({...raw, 'status': retry ? 'searching' : 'cancelled', if (retry) 'retryAt': ServerValue.timestamp});
+      });
+      if (!mounted || _opening || !result.committed) return;
+      if (retry) { setState(_startCountdown); } else { Navigator.pop(context); }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر تنفيذ الطلب، حاول مرة أخرى')));
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
   @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _retry() async {
-    await FirebaseDatabase.instance.ref('rideRequests/${widget.rideId}').update({
-      'status': 'searching',
-      'retryAt': ServerValue.timestamp,
-    });
-    if (mounted) _startCountdown();
-  }
-
-  Future<void> _cancel() async {
-    _timer?.cancel();
-    await FirebaseDatabase.instance.ref('rideRequests/${widget.rideId}').update({
-      'status': 'cancelled',
-      'cancelledAt': ServerValue.timestamp,
-    });
-    if (!mounted) return;
-    Navigator.pop(context);
-  }
-
+  void dispose() { _timer?.cancel(); _subscription?.cancel(); super.dispose(); }
   @override
-  Widget build(BuildContext context) {
-    final offersRef =
-        FirebaseDatabase.instance.ref('rideOffers/${widget.rideId}');
-
-    return StreamBuilder<DatabaseEvent>(
-      stream: offersRef.onValue,
-      builder: (context, snapshot) {
-        final raw = snapshot.data?.snapshot.value;
-        final offers = <MapEntry<String, Map<String, dynamic>>>[];
-
-        if (raw is Map) {
-          raw.forEach((key, value) {
-            if (value is Map) {
-              offers.add(MapEntry(
-                key.toString(),
-                Map<String, dynamic>.from(value),
-              ));
-            }
-          });
-        }
-
-        if (offers.isEmpty) {
-          if (_secondsLeft == 0) {
-            return Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceSoft,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.local_taxi_outlined,
-                    color: AppColors.navy,
-                    size: 38,
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'مفيش كباتن متاحين حالياً',
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      color: AppColors.textDark,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'ممكن تعيد المحاولة أو تلغي الطلب.',
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      color: AppColors.textMutedDark,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _cancel,
-                          child: const Text('إلغاء الطلب'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: _retry,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.turquoise,
-                            foregroundColor: AppColors.white,
-                          ),
-                          child: const Text('إعادة المحاولة'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSoft,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              textDirection: TextDirection.rtl,
-              children: [
-                SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      CircularProgressIndicator(
-                        value: _secondsLeft / 60,
-                        strokeWidth: 4,
-                        backgroundColor: AppColors.white,
-                        color: AppColors.turquoise,
-                      ),
-                      Text(
-                        '$_secondsLeft',
-                        style: const TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'بندور على كباتن قريبين منك',
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          color: AppColors.textDark,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'هنستنى العروض لمدة دقيقة واحدة',
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          color: AppColors.textMutedDark,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        _timer?.cancel();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              textDirection: TextDirection.rtl,
-              children: [
-                const Expanded(
-                  child: Text(
-                    'عروض الكباتن',
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: AppColors.textDark,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${offers.length} عرض',
-                  textDirection: TextDirection.rtl,
-                  style: const TextStyle(
-                    color: AppColors.turquoiseDark,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ...offers.map((entry) {
-              final data = entry.value;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 9),
-                child: _LiveOfferCard(
-                  data: data,
-                  onAccept: () => _accept(context, entry.key, data),
-                ),
-              );
-            }),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _accept(
-    BuildContext context,
-    String offerId,
-    Map<String, dynamic> data,
-  ) async {
-    _timer?.cancel();
-    await FirebaseDatabase.instance
-        .ref('rideRequests/${widget.rideId}')
-        .update({
-      'status': 'accepted',
-      'acceptedOfferId': offerId,
-      'acceptedDriverId': data['driverId'],
-      'acceptedAt': ServerValue.timestamp,
-    });
-
-    await FirebaseDatabase.instance
-        .ref('rideOffers/${widget.rideId}/$offerId')
-        .update({'status': 'accepted'});
-
-    if (!context.mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CaptainArrivingPage(
-          captainName: (data['driverName'] ?? 'كابتن Yalla Go').toString(),
-          vehicle: (data['vehicle'] ?? 'مركبة').toString(),
-          eta: '${data['etaMinutes'] ?? '--'} د',
-          price: '${data['price'] ?? '--'} ج',
-          rating: (data['rating'] as num?)?.toDouble() ?? 5.0,
-          destination: widget.destination,
-          vehicleType: widget.vehicleType,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: 340, padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28)),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(width: 132, height: 132, child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
+        CircularProgressIndicator(value: _secondsLeft / 60, strokeWidth: 7, backgroundColor: const Color(0xFFE7F0F2), color: AppColors.turquoise),
+        Center(child: Text('${(_secondsLeft ~/ 60).toString().padLeft(2,'0')}:${(_secondsLeft % 60).toString().padLeft(2,'0')}', style: const TextStyle(color: AppColors.navy, fontSize: 32, fontWeight: FontWeight.w900))),
+      ])),
+      const SizedBox(height: 24),
+      Text(_secondsLeft == 0 ? 'لا يوجد كابتن متاح حالياً' : 'جاري البحث عن كابتن', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.navy, fontSize: 19, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      const Text('سعر رحلتك ثابت، هنوصلك بأحد الكباتن المتاحين', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 13)),
+      const SizedBox(height: 20),
+      if (_secondsLeft == 0) SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : () => _action(true), child: const Text('إعادة المحاولة'))),
+      TextButton(onPressed: _busy ? null : () => _action(false), child: const Text('إلغاء الطلب', style: TextStyle(color: AppColors.navy))),
+    ]),
+  );
 }
-
-class _LiveOfferCard extends StatelessWidget {
-  const _LiveOfferCard({required this.data, required this.onAccept});
-
-  final Map<String, dynamic> data;
-  final VoidCallback onAccept;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = (data['driverName'] ?? 'كابتن Yalla Go').toString();
-    final vehicle = (data['vehicle'] ?? 'مركبة').toString();
-    final eta = data['etaMinutes'] ?? '--';
-    final price = data['price'] ?? '--';
-    final rating = (data['rating'] as num?)?.toDouble() ?? 5.0;
-    final trips = (data['tripsCount'] as num?)?.toInt() ?? 0;
-
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Color(0xFFE2EAF0)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            textDirection: TextDirection.rtl,
-            children: [
-              const CircleAvatar(
-                radius: 23,
-                backgroundColor: Color(0xFF171817),
-                child: Icon(Icons.person_rounded, color: Color(0xFFFFFBF5)),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      name,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(
-                        color: Color(0xFF171817),
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      '$vehicle • $eta د • ⭐ $rating • $trips رحلة',
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(
-                        color: Color(0xFF817A70),
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$price ج',
-                textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  color: Color(0xFF171817),
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: FilledButton(
-              onPressed: onAccept,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.navy,
-                foregroundColor: AppColors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
-              ),
-              child: const Text(
-                'اختيار العرض',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 
 class _RideCard extends StatelessWidget {
   const _RideCard({
