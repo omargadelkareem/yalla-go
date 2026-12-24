@@ -139,10 +139,10 @@ class _HomePageState extends State<HomePage> {
         width: 310,
         backgroundColor: Colors.white,
         child: SafeArea(child: Column(children: [
-          Container(width: double.infinity, padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.only(bottomRight: Radius.circular(28))),
+          Container(margin: const EdgeInsets.all(16), width: double.infinity, padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.all(Radius.circular(22))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              const YallaGoLogo(size: 48, darkBackground: true),
+              const Row(children: [YallaGoLogo(size: 38, darkBackground: true), Spacer(), CircleAvatar(radius: 24, backgroundColor: AppColors.turquoise, child: Icon(Icons.person_rounded, color: Colors.white))]),
               const SizedBox(height: 20),
               Text(RiderSession.name ?? 'مستخدم Yalla Go', textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
               Text(RiderSession.phone ?? '', style: const TextStyle(color: Colors.white70, fontSize: 13)),
@@ -222,7 +222,7 @@ class _HomePageState extends State<HomePage> {
                         const Spacer(),
                         _MapButton(
                           icon: Icons.notifications_none_rounded,
-                          onTap: () {},
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotificationsPage())),
                         ),
                       ],
                     ),
@@ -285,7 +285,7 @@ class _HomePageState extends State<HomePage> {
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       color: Color(0xFF171817),
-                      fontSize: 20,
+                      fontSize: 17,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -342,7 +342,7 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 12),
                   Row(children: [
                     for (final item in [('car.jpg', 'عربية'), ('motorcycle.jpg', 'موتوسيكل')])
-                      Expanded(child: InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DestinationPage(initialPosition: currentPosition))), child: Column(children: [Image.asset('assets/images/${item.$1}', height: 48, fit: BoxFit.contain), Text(item.$2, style: const TextStyle(fontSize: 12, color: AppColors.navy, fontWeight: FontWeight.w700))]))),
+                      Expanded(child: InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DestinationPage(initialPosition: currentPosition))), child: Column(children: [Image.asset('assets/images/${item.$1}', height: 66, width: 100, fit: BoxFit.contain), Text(item.$2, style: const TextStyle(fontSize: 12, color: AppColors.navy, fontWeight: FontWeight.w700))]))),
                   ]),
                 ],
               ),
@@ -498,7 +498,9 @@ class _DrawerItem extends StatelessWidget {
   final Widget? page;
   @override
   Widget build(BuildContext context) => ListTile(
-    trailing: Icon(icon, color: AppColors.turquoise),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    trailing: Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFEAF7F8), borderRadius: BorderRadius.circular(13)), child: Icon(icon, color: AppColors.navy, size: 21)),
     leading: const Icon(Icons.chevron_left_rounded, color: Color(0xFF817A70)),
     title: Text(label, textDirection: TextDirection.rtl, textAlign: TextAlign.right,
       style: const TextStyle(color: Color(0xFF171817), fontWeight: FontWeight.w700)),
