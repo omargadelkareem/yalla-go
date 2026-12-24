@@ -37,6 +37,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
   geolocator: ^13.0.4
+  geocoding: ^3.0.0
   flutter_map: 7.0.2
   latlong2: ^0.9.1
   http: ^1.2.2
