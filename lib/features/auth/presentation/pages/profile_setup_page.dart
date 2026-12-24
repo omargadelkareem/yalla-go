@@ -52,7 +52,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
         'updatedAt': ServerValue.timestamp,
       });
 
-      RiderSession.setUser(
+      await RiderSession.setUser(
         key: widget.phoneKey,
         phoneNumber: widget.phone,
         riderName: nameController.text.trim(),
