@@ -881,8 +881,8 @@ class _RideCard extends StatelessWidget {
             textDirection: TextDirection.rtl,
             children: [
               Container(
-                width: 50,
-                height: 50,
+                width: 84,
+                height: 64,
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(15),
@@ -938,14 +938,11 @@ class _VehicleArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = type == 'car'
-        ? 'https://img.icons8.com/3d-fluency/188/car.png'
-        : 'https://img.icons8.com/3d-fluency/188/motorcycle.png';
-
+    final imagePath = type == 'car' ? 'assets/brand/car.jpg' : 'assets/brand/motorcycle.jpg';
     return Padding(
       padding: const EdgeInsets.all(3),
-      child: Image.network(
-        imageUrl,
+      child: Image.asset(
+        imagePath,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.high,
         errorBuilder: (_, __, ___) => Icon(
