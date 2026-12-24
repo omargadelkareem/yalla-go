@@ -315,9 +315,9 @@ class _DestinationPageState extends State<DestinationPage> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=a8769512c31849feb34e29d5083b7ce9',
                   userAgentPackageName: 'com.example.yalla_go',
-                  maxNativeZoom: 19,
+                  maxNativeZoom: 20,
                 ),
                 if (pickupPoint != null)
                   MarkerLayer(
@@ -336,7 +336,7 @@ class _DestinationPageState extends State<DestinationPage> {
                 RichAttributionWidget(
                   attributions: const [
                     TextSourceAttribution('OpenStreetMap contributors'),
-                          TextSourceAttribution('CARTO'),
+                          TextSourceAttribution('Geoapify'),
                   ],
                 ),
               ],
