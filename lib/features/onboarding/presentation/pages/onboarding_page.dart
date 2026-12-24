@@ -96,7 +96,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         Flexible(
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(24),
-                            child: Image.asset('assets/brand/onboarding_${index + 1}.jpg',
+                            child: Image.asset('assets/images/onboarding_${index + 1}.jpg',
                               width: double.infinity, fit: BoxFit.contain,
                               errorBuilder: (_, __, ___) => Icon(page.icon, size: 100, color: AppColors.turquoise)),
                           ),
