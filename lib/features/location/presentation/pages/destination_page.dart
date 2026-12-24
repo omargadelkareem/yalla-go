@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart' as native_geo;
 import '../../../../core/location/fresh_location.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -68,34 +69,24 @@ class _DestinationPageState extends State<DestinationPage> {
 
   Future<String> _addressFor(LatLng point) async {
     try {
-      final uri = Uri.https('api.geoapify.com', '/v1/geocode/reverse', {
-        'lat': point.latitude.toString(),
-        'lon': point.longitude.toString(),
-        'lang': 'ar',
-        'format': 'json',
-        'limit': '5',
-        'apiKey': apiKey,
-      });
-      final response = await http.get(uri).timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String,dynamic>;
-        final results = data['results'] as List<dynamic>? ?? [];
-        for (final result in results) {
-          final lat = (result['lat'] as num?)?.toDouble();
-          final lon = (result['lon'] as num?)?.toDouble();
-          if (lat == null || lon == null) continue;
-          final distance = Geolocator.distanceBetween(point.latitude, point.longitude, lat, lon);
-          if (distance > 500 || result['country_code'] != 'eg') continue;
-          final parts = <String>{
-            for (final key in ['street', 'suburb', 'city', 'town', 'village', 'state'])
-              if (result[key] != null && result[key].toString().trim().isNotEmpty)
-                result[key].toString(),
-          };
-          if (parts.isNotEmpty) return parts.join('، ');
+      await native_geo.setLocaleIdentifier('ar_EG');
+      final places = await native_geo.placemarkFromCoordinates(
+        point.latitude, point.longitude,
+      ).timeout(const Duration(seconds: 12));
+      for (final place in places) {
+        if (place.isoCountryCode?.toUpperCase() != 'EG') continue;
+        final parts = <String>{};
+        for (final part in [place.thoroughfare, place.subLocality,
+            place.locality, place.subAdministrativeArea, place.administrativeArea]) {
+          final value = part?.trim() ?? '';
+          if (value.isNotEmpty) parts.add(value);
         }
+        if (parts.isNotEmpty) return parts.join('، ');
       }
-    } catch (_) {}
-    return 'نقطة على الخريطة (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+    } catch (error) {
+      debugPrint('Native reverse geocoding failed: $error');
+    }
+    return 'موقع محدد على الخريطة (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
   }
 
   Future<void> _resolvePickup(LatLng point) async {
