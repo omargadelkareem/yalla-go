@@ -23,7 +23,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final MapController mapController = MapController();
   bool mapReady = false;
-  bool locating = true;
+  bool locating = false;
   Position? currentPosition;
   String locationText = 'جاري تحديد موقعك...';
 
@@ -34,21 +34,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _detectLocation() async {
-    if (!mounted) return;
+    if (!mounted || locating) return;
     setState(() {
       locating = true;
       locationText = 'جاري تحديد موقعك...';
     });
 
     try {
-      final cachedPosition = await Geolocator.getLastKnownPosition();
-      if (cachedPosition != null && mounted) {
-        setState(() {
-          currentPosition = cachedPosition;
-          locationText = 'موقعك الحالي';
-        });
-        _moveToCurrentLocation();
-      }
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (!mounted) return;
@@ -88,6 +80,7 @@ class _HomePageState extends State<HomePage> {
       const settings = LocationSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
+        timeLimit: Duration(seconds: 25),
       );
       final position = await Geolocator.getCurrentPosition(
         locationSettings: settings,
@@ -178,7 +171,7 @@ class _HomePageState extends State<HomePage> {
               const Spacer(),
               const Padding(
                 padding: EdgeInsets.all(20),
-                child: Text('Yalla Go • Sohag', style: TextStyle(color: Color(0xFF817A70), fontSize: 11)),
+                child: Text('Yalla Go', style: TextStyle(color: Color(0xFF817A70), fontSize: 11)),
               ),
             ],
           ),
@@ -194,8 +187,8 @@ class _HomePageState extends State<HomePage> {
                   child: FlutterMap(
                     mapController: mapController,
                     options: MapOptions(
-                      initialCenter: const LatLng(26.5569, 31.6948),
-                      initialZoom: 13.5,
+                      initialCenter: const LatLng(26.8, 30.8),
+                      initialZoom: 6,
                       minZoom: 4,
                       maxZoom: 19,
                       onMapReady: () {
@@ -256,6 +249,11 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 Positioned(
+                  left: 16,
+                  bottom: 16,
+                  child: _LocationStatus(locating: locating, label: locationText),
+                ),
+                Positioned(
                   right: 16,
                   bottom: 16,
                   child: _MapButton(
@@ -263,11 +261,7 @@ class _HomePageState extends State<HomePage> {
                         ? Icons.hourglass_top_rounded
                         : Icons.near_me_rounded,
                     onTap: () async {
-                      if (currentPosition == null) {
-                        await _detectLocation();
-                      } else {
-                        _moveToCurrentLocation();
-                      }
+                      await _detectLocation();
                     },
                   ),
                 ),
@@ -334,7 +328,7 @@ class _HomePageState extends State<HomePage> {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const DestinationPage(),
+                          builder: (_) => DestinationPage(initialPosition: currentPosition),
                         ),
                       ),
                       borderRadius: BorderRadius.circular(16),
@@ -366,35 +360,6 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const SizedBox(height: 15),
-                  const Text(
-                    'آخر الوجهات',
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: Color(0xFF171817),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Row(
-                    textDirection: TextDirection.rtl,
-                    children: [
-                      Expanded(
-                        child: _QuickPlace(
-                          icon: Icons.history_rounded,
-                          label: 'ميدان الثقافة',
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: _QuickPlace(
-                          icon: Icons.history_rounded,
-                          label: 'جامعة سوهاج',
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
