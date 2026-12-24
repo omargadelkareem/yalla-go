@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../../../core/location/fresh_location.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
@@ -164,7 +165,7 @@ class _DestinationPageState extends State<DestinationPage> {
   void initState() {
     super.initState();
     final initial = widget.initialPosition;
-    if (initial != null && initial.accuracy <= 150 && DateTime.now().difference(initial.timestamp).abs() <= const Duration(minutes: 2)) {
+    if (initial != null && FreshLocation.isUsable(initial)) {
       currentPosition = initial;
       pickupPoint = LatLng(initial.latitude, initial.longitude);
       mapCenter = pickupPoint!;
@@ -187,7 +188,10 @@ class _DestinationPageState extends State<DestinationPage> {
 
   Future<void> useCurrentLocation() async {
     if (locating) return;
-    setState(() => locating = true);
+    addressRequest++;
+    searchRequest++;
+    searchDebounce?.cancel();
+    setState(() { locating = true; pickupPoint = null; currentPosition = null; resolvingAddress = false; pickupController.clear(); liveResults = []; searchingPlaces = false; });
 
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -213,14 +217,7 @@ class _DestinationPageState extends State<DestinationPage> {
         return;
       }
 
-      const settings = LocationSettings(
-        accuracy: LocationAccuracy.best,
-        distanceFilter: 0,
-        timeLimit: Duration(seconds: 25),
-      );
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: settings,
-      );
+      final position = await FreshLocation.acquire();
 
       if (!mounted) return;
       if (position.accuracy > 150 || DateTime.now().difference(position.timestamp).abs() > const Duration(minutes: 2)) {
@@ -261,7 +258,7 @@ class _DestinationPageState extends State<DestinationPage> {
   }
 
   void selectPlace(_PlaceResult place) {
-    if (place.latitude == null || place.longitude == null) return;
+    if (locating || place.latitude == null || place.longitude == null) return;
     if (!editingPickup && (pickupPoint == null || resolvingAddress)) {
       _showLocationMessage('حدد نقطة الانطلاق أولاً');
       return;
@@ -374,7 +371,7 @@ class _DestinationPageState extends State<DestinationPage> {
               ),
             ),
           ),
-          const Center(child: IgnorePointer(child: Icon(Icons.location_on_rounded, size: 38, color: Color(0xFFB98B52)))),
+          Center(child: IgnorePointer(child: Transform.translate(offset: const Offset(0, -19), child: const Icon(Icons.location_on_rounded, size: 38, color: Color(0xFFB98B52))))),
           Positioned(
             right: 16,
             bottom: 390,
