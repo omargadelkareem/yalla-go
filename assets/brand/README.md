@@ -1,0 +1,1 @@
+Extract the supplied yalla_go_assets.zip into the project root. Images are loaded from this directory.
