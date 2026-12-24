@@ -72,15 +72,25 @@ class _DestinationPageState extends State<DestinationPage> {
         'lon': point.longitude.toString(),
         'lang': 'ar',
         'format': 'json',
+        'limit': '5',
         'apiKey': apiKey,
       });
       final response = await http.get(uri).timeout(const Duration(seconds: 12));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String,dynamic>;
         final results = data['results'] as List<dynamic>? ?? [];
-        if (results.isNotEmpty) {
-          final name = results.first['formatted']?.toString();
-          if (name != null && name.isNotEmpty) return name;
+        for (final result in results) {
+          final lat = (result['lat'] as num?)?.toDouble();
+          final lon = (result['lon'] as num?)?.toDouble();
+          if (lat == null || lon == null) continue;
+          final distance = Geolocator.distanceBetween(point.latitude, point.longitude, lat, lon);
+          if (distance > 500 || result['country_code'] != 'eg') continue;
+          final parts = <String>{
+            for (final key in ['street', 'suburb', 'city', 'town', 'village', 'state'])
+              if (result[key] != null && result[key].toString().trim().isNotEmpty)
+                result[key].toString(),
+          };
+          if (parts.isNotEmpty) return parts.join('، ');
         }
       }
     } catch (_) {}
@@ -154,7 +164,7 @@ class _DestinationPageState extends State<DestinationPage> {
   void initState() {
     super.initState();
     final initial = widget.initialPosition;
-    if (initial != null) {
+    if (initial != null && initial.accuracy <= 150 && DateTime.now().difference(initial.timestamp).abs() <= const Duration(minutes: 2)) {
       currentPosition = initial;
       pickupPoint = LatLng(initial.latitude, initial.longitude);
       mapCenter = pickupPoint!;
@@ -204,7 +214,7 @@ class _DestinationPageState extends State<DestinationPage> {
       }
 
       const settings = LocationSettings(
-        accuracy: LocationAccuracy.high,
+        accuracy: LocationAccuracy.best,
         distanceFilter: 0,
         timeLimit: Duration(seconds: 25),
       );
@@ -213,6 +223,10 @@ class _DestinationPageState extends State<DestinationPage> {
       );
 
       if (!mounted) return;
+      if (position.accuracy > 150 || DateTime.now().difference(position.timestamp).abs() > const Duration(minutes: 2)) {
+        throw StateError('Location fix is not accurate or fresh');
+      }
+      debugPrint('Yalla Go GPS: ${position.latitude}, ${position.longitude}; accuracy=${position.accuracy}m');
       setState(() {
         currentPosition = position;
         pickupController.text = 'جاري تحديد العنوان...';
@@ -226,7 +240,7 @@ class _DestinationPageState extends State<DestinationPage> {
       await _resolvePickup(pickupPoint!);
     } catch (_) {
       if (!mounted) return;
-      _showLocationMessage('تعذر تحديد موقعك حالياً. حاول مرة تانية.');
+      _showLocationMessage('تعذر تحديد موقع دقيق. فعّل الموقع الدقيق وحاول مرة تانية.');
     } finally {
       if (mounted) setState(() => locating = false);
     }
