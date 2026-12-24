@@ -938,7 +938,7 @@ class _VehicleArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imagePath = type == 'car' ? 'assets/brand/car.jpg' : 'assets/brand/motorcycle.jpg';
+    final imagePath = type == 'car' ? 'assets/images/car.jpg' : 'assets/images/motorcycle.jpg';
     return Padding(
       padding: const EdgeInsets.all(3),
       child: Image.asset(
