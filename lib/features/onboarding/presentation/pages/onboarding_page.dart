@@ -93,69 +93,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(
-                          width: 210,
-                          height: 210,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                AppColors.turquoise.withOpacity(.18),
-                                AppColors.turquoise.withOpacity(.02),
-                              ],
-                            ),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Positioned(
-                                top: 28,
-                                right: 22,
-                                child: Transform.rotate(
-                                  angle: -.16,
-                                  child: Icon(
-                                    page.accentIcon,
-                                    color: AppColors.turquoise.withOpacity(.42),
-                                    size: 48,
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                bottom: 25,
-                                left: 24,
-                                child: Container(
-                                  width: 48,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.turquoise.withOpacity(.25),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                width: 112,
-                                height: 112,
-                                decoration: BoxDecoration(
-                                  color: AppColors.white,
-                                  borderRadius: BorderRadius.circular(36),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x33000000),
-                                      blurRadius: 28,
-                                      offset: Offset(0, 16),
-                                    ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  page.icon,
-                                  color: AppColors.navy,
-                                  size: 50,
-                                ),
-                              ),
-                            ],
+                        Flexible(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: Image.asset('assets/brand/onboarding_${index + 1}.jpg',
+                              width: double.infinity, fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Icon(page.icon, size: 100, color: AppColors.turquoise)),
                           ),
                         ),
-                        const SizedBox(height: 44),
+                        const SizedBox(height: 24),
                         Text(
                           page.title,
                           textAlign: TextAlign.center,
