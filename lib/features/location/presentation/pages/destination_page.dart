@@ -27,7 +27,7 @@ class _DestinationPageState extends State<DestinationPage> {
   bool editingPickup = false;
   bool locating = false;
   Position? currentPosition;
-  static const apiKey = String.fromEnvironment('GEOAPIFY_API_KEY');
+  static const apiKey = String.fromEnvironment('GEOAPIFY_API_KEY', defaultValue: 'a8769512c31849feb34e29d5083b7ce9');
   Timer? searchDebounce;
   int addressRequest = 0;
   int searchRequest = 0;
