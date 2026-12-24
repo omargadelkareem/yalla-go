@@ -16,7 +16,7 @@ class RideOptionsPage extends StatefulWidget {
   const RideOptionsPage({
     super.key,
     required this.destination,
-    this.pickup = 'موقعي الحالي - سوهاج',
+    this.pickup = 'نقطة الانطلاق',
     this.pickupLatitude,
     this.pickupLongitude,
     this.destinationLatitude,
@@ -76,27 +76,25 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
     }
 
     try {
-      final coordinates =
-          '$pickupLon,$pickupLat;$destinationLon,$destinationLat';
-      final uri = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/$coordinates'
-        '?overview=full&geometries=geojson&steps=false',
-      );
-      final response = await http.get(uri);
-      if (response.statusCode != 200) {
-        throw Exception('routing failed');
-      }
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      if (data['code'] != 'Ok') {
-        throw Exception('no route');
-      }
-      final routes = data['routes'] as List<dynamic>;
-      if (routes.isEmpty) throw Exception('no route');
-
-      final route = routes.first as Map<String, dynamic>;
-      final geometry = route['geometry'] as Map<String, dynamic>;
-      final coordinatesList = geometry['coordinates'] as List<dynamic>;
+      const apiKey = String.fromEnvironment('GEOAPIFY_API_KEY');
+      if (apiKey.isEmpty) throw StateError('Missing API key');
+      final uri = Uri.https('api.geoapify.com', '/v1/routing', {
+        'waypoints': '$pickupLat,$pickupLon|$destinationLat,$destinationLon',
+        'mode': 'drive',
+        'apiKey': apiKey,
+      });
+      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) throw Exception('routing failed');
+      final data = jsonDecode(response.body) as Map<String,dynamic>;
+      final features = data['features'] as List<dynamic>;
+      if (features.isEmpty) throw Exception('no route');
+      final feature = features.first as Map<String,dynamic>;
+      final route = feature['properties'] as Map<String,dynamic>;
+      final geometry = feature['geometry'] as Map<String,dynamic>;
+      final raw = geometry['coordinates'] as List<dynamic>;
+      final coordinatesList = geometry['type'] == 'MultiLineString'
+          ? raw.expand((line) => line as List<dynamic>).toList()
+          : raw;
       final points = coordinatesList.map((point) {
         final pair = point as List<dynamic>;
         return LatLng(
@@ -108,7 +106,7 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
       if (!mounted) return;
       setState(() {
         distanceKm = (route['distance'] as num).toDouble() / 1000;
-        durationMinutes = (route['duration'] as num).toDouble() / 60;
+        durationMinutes = (route['time'] as num).toDouble() / 60;
         routePoints = points;
         loadingRoute = false;
         routeError = null;
@@ -150,8 +148,8 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
               mapController: mapController,
               options: MapOptions(
                 initialCenter: LatLng(
-                  widget.pickupLatitude ?? 26.5569,
-                  widget.pickupLongitude ?? 31.6948,
+                  widget.pickupLatitude ?? 26.8,
+                  widget.pickupLongitude ?? 30.8,
                 ),
                 initialZoom: 13.5,
                 minZoom: 4,
