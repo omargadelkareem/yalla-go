@@ -27,7 +27,10 @@ class _DestinationPageState extends State<DestinationPage> {
   bool editingPickup = false;
   bool locating = false;
   Position? currentPosition;
-  Timer? searchDebounce;
+  int addressRequest = 0;
+  int searchRequest = 0;
+  bool resolvingAddress = false;
+  String? searchError;
   bool searchingPlaces = false;
   List<_PlaceResult> liveResults = [];
 
@@ -45,31 +48,80 @@ class _DestinationPageState extends State<DestinationPage> {
   }
 
   void onSearchChanged(String value) {
-    setState(() {});
-    searchDebounce?.cancel();
-    final query = value.trim();
-    if (query.length < 2) {
-      setState(() {
-        liveResults = [];
-        searchingPlaces = false;
-      });
-      return;
-    }
-    searchDebounce = Timer(const Duration(milliseconds: 750), () {
-      _searchPlaces(query);
+    addressRequest++;
+    searchRequest++;
+    setState(() {
+      liveResults = [];
+      searchingPlaces = false;
+      searchError = null;
+      resolvingAddress = false;
+      if (editingPickup) pickupPoint = null;
     });
   }
 
+  Future<String> _addressFor(LatLng point) async {
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
+        'lat': point.latitude.toString(),
+        'lon': point.longitude.toString(),
+        'format': 'jsonv2',
+        'zoom': '18',
+        'accept-language': 'ar,en',
+      });
+      final response = await http.get(uri, headers: const {
+        'User-Agent': 'YallaGo/1.0',
+        'Accept-Language': 'ar',
+      }).timeout(const Duration(seconds: 12));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String,dynamic>;
+        final address = data['address'] as Map<String,dynamic>? ?? {};
+        final parts = <String>{
+          for (final key in ['road','neighbourhood','suburb','village','town','city','state'])
+            if (address[key] != null && address[key].toString().isNotEmpty) address[key].toString(),
+        };
+        if (parts.isNotEmpty) return parts.take(4).join('، ');
+        final display = data['display_name']?.toString();
+        if (display != null && display.isNotEmpty) return display;
+      }
+    } catch (_) {}
+    return 'نقطة على الخريطة (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+  }
+
+  Future<void> _resolvePickup(LatLng point) async {
+    final request = ++addressRequest;
+    setState(() { resolvingAddress = true; pickupController.text = 'جاري تحديد العنوان...'; });
+    final name = await _addressFor(point);
+    if (!mounted || request != addressRequest) return;
+    setState(() { pickupController.text = name; resolvingAddress = false; });
+  }
+
+  Future<void> _confirmMapPoint() async {
+    if (resolvingAddress || locating) return;
+    final point = mapCenter;
+    if (editingPickup || pickupPoint == null) {
+      setState(() { pickupPoint = point; editingPickup = false; });
+      await _resolvePickup(point);
+      return;
+    }
+    final request = ++addressRequest;
+    setState(() => resolvingAddress = true);
+    final name = await _addressFor(point);
+    if (!mounted || request != addressRequest) return;
+    setState(() => resolvingAddress = false);
+    selectPlace(_PlaceResult(name: name, latitude: point.latitude, longitude: point.longitude));
+  }
+
   Future<void> _searchPlaces(String query) async {
-    if (!mounted) return;
-    setState(() => searchingPlaces = true);
+    if (!mounted || query.trim().length < 2 || searchingPlaces) return;
+    final request = ++searchRequest;
+    setState(() { searchingPlaces = true; searchError = null; });
     try {
       final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
         'q': query,
         'format': 'jsonv2',
         'addressdetails': '1',
         'namedetails': '1',
-        'limit': '10',
+        'limit': '20',
         'countrycodes': 'eg',
         'accept-language': 'ar,en',
         if (pickupPoint != null)
@@ -81,7 +133,7 @@ class _DestinationPageState extends State<DestinationPage> {
           'User-Agent': 'YallaGo/1.0',
           'Accept-Language': 'ar',
         },
-      );
+      ).timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) {
         throw Exception('place search failed');
       }
@@ -103,13 +155,13 @@ class _DestinationPageState extends State<DestinationPage> {
           longitude: double.tryParse((map['lon'] ?? '').toString()),
         );
       }).where((item) => item.latitude != null && item.longitude != null).toList();
-      if (!mounted || activeController.text.trim() != query) return;
+      if (!mounted || request != searchRequest || activeController.text.trim() != query) return;
       setState(() => liveResults = found);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => liveResults = []);
+      if (!mounted || request != searchRequest) return;
+      setState(() { liveResults = []; searchError = 'تعذر البحث، حاول مرة أخرى أو حدد المكان على الخريطة'; });
     } finally {
-      if (mounted) setState(() => searchingPlaces = false);
+      if (mounted && request == searchRequest) setState(() => searchingPlaces = false);
     }
   }
 
@@ -121,7 +173,8 @@ class _DestinationPageState extends State<DestinationPage> {
       currentPosition = initial;
       pickupPoint = LatLng(initial.latitude, initial.longitude);
       mapCenter = pickupPoint!;
-      pickupController.text = 'موقعي الحالي';
+      pickupController.text = 'جاري تحديد العنوان...';
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _resolvePickup(pickupPoint!); });
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => useCurrentLocation());
     }
@@ -129,7 +182,8 @@ class _DestinationPageState extends State<DestinationPage> {
 
   @override
   void dispose() {
-    searchDebounce?.cancel();
+    addressRequest++;
+    searchRequest++;
     pickupController.dispose();
     destinationController.dispose();
     super.dispose();
@@ -183,6 +237,7 @@ class _DestinationPageState extends State<DestinationPage> {
       if (mapReady) {
         mapController.move(mapCenter, 16.5);
       }
+      await _resolvePickup(pickupPoint!);
     } catch (_) {
       if (!mounted) return;
       _showLocationMessage('تعذر تحديد موقعك حالياً. حاول مرة تانية.');
@@ -207,11 +262,15 @@ class _DestinationPageState extends State<DestinationPage> {
 
   void selectPlace(_PlaceResult place) {
     if (place.latitude == null || place.longitude == null) return;
-    if (!editingPickup && pickupPoint == null) {
+    if (!editingPickup && (pickupPoint == null || resolvingAddress)) {
       _showLocationMessage('حدد نقطة الانطلاق أولاً');
       return;
     }
+    addressRequest++;
+    searchRequest++;
     setState(() {
+      resolvingAddress = false;
+      searchingPlaces = false;
       activeController.text = place.name;
       if (place.latitude != null && place.longitude != null) {
         mapCenter = LatLng(place.latitude!, place.longitude!);
@@ -273,13 +332,13 @@ class _DestinationPageState extends State<DestinationPage> {
                   userAgentPackageName: 'com.example.yalla_go',
                   maxNativeZoom: 19,
                 ),
-                if (currentPosition != null)
+                if (pickupPoint != null)
                   MarkerLayer(
                     markers: [
                       Marker(
                         point: LatLng(
-                          currentPosition!.latitude,
-                          currentPosition!.longitude,
+                          pickupPoint!.latitude,
+                          pickupPoint!.longitude,
                         ),
                         width: 44,
                         height: 44,
@@ -313,10 +372,7 @@ class _DestinationPageState extends State<DestinationPage> {
               ),
             ),
           ),
-          const Align(
-            alignment: Alignment(0, -0.22),
-            child: _CenterPin(),
-          ),
+          const Center(child: IgnorePointer(child: Icon(Icons.location_on_rounded, size: 38, color: Color(0xFFB98B52)))),
           Positioned(
             right: 16,
             bottom: 390,
@@ -390,7 +446,7 @@ class _DestinationPageState extends State<DestinationPage> {
                       hint: 'من أين؟',
                       icon: Icons.my_location_rounded,
                       active: editingPickup,
-                      onTap: () => setState(() => editingPickup = true),
+                      onTap: () { searchRequest++; setState(() { editingPickup = true; liveResults = []; searchingPlaces = false; searchError = null; }); },
                       onChanged: onSearchChanged,
                     ),
                     const SizedBox(height: 9),
@@ -400,10 +456,16 @@ class _DestinationPageState extends State<DestinationPage> {
                       icon: Icons.location_on_rounded,
                       active: !editingPickup,
                       autofocus: true,
-                      onTap: () => setState(() => editingPickup = false),
+                      onTap: () { searchRequest++; setState(() { editingPickup = false; liveResults = []; searchingPlaces = false; searchError = null; }); },
                       onChanged: onSearchChanged,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: OutlinedButton(onPressed: resolvingAddress || locating ? null : _confirmMapPoint, child: Text(editingPickup || pickupPoint == null ? 'تأكيد نقطة الانطلاق' : 'تحديد الوجهة من الخريطة'))),
+                      const SizedBox(width: 8),
+                      FilledButton(onPressed: searchingPlaces ? null : () => _searchPlaces(activeController.text.trim()), child: const Text('بحث')),
+                    ]),
+                    const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(
@@ -428,11 +490,11 @@ class _DestinationPageState extends State<DestinationPage> {
                               ),
                             )
                           : results.isEmpty
-                              ? const Center(
+                              ? Center(
                                   child: Text(
-                                    'ابحث عن اسم المكان أو اختر نقطة الانطلاق',
+                                    searchError ?? 'اكتب اسم المكان واضغط بحث، أو حدده على الخريطة',
                                     textDirection: TextDirection.rtl,
-                                    style: TextStyle(color: Color(0xFF817A70)),
+                                    style: const TextStyle(color: Color(0xFF817A70)),
                                   ),
                                 )
                               : ListView.separated(
