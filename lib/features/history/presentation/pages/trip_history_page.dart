@@ -1,4 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
+import '../../../../core/session/rider_session.dart';
 import '../../../../core/theme/app_colors.dart';
-class TripHistoryPage extends StatelessWidget{const TripHistoryPage({super.key});@override Widget build(BuildContext context){const trips=[['جامعة سوهاج الجديدة','ميدان الثقافة','60 ج','مكتملة'],['محطة سوهاج','شارع الجمهورية','38 ج','مكتملة'],['الكوثر','جامعة سوهاج','—','ملغاة']];return Scaffold(backgroundColor:AppColors.background,appBar:AppBar(title:const Text('رحلاتي'),centerTitle:true),body:ListView.separated(padding:const EdgeInsets.all(18),itemCount:trips.length,separatorBuilder:(_,__)=>const SizedBox(height:10),itemBuilder:(_,i){final t=trips[i];return Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:AppColors.white,borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Row(textDirection:TextDirection.rtl,children:[Expanded(child:Text(t[3],textDirection:TextDirection.rtl,style:TextStyle(color:t[3]=='ملغاة'?const Color(0xFF9A4B42):const Color(0xFF477A55),fontWeight:FontWeight.w800))),Text(t[2],style:const TextStyle(color:Color(0xFF171817),fontSize:17,fontWeight:FontWeight.w900))]),const SizedBox(height:12),_Line(Icons.my_location_rounded,t[0]),const SizedBox(height:8),_Line(Icons.location_on_rounded,t[1]) ]));}));}}
-class _Line extends StatelessWidget{const _Line(this.icon,this.text);final IconData icon;final String text;@override Widget build(BuildContext context)=>Row(textDirection:TextDirection.rtl,children:[Icon(icon,size:17,color:AppColors.turquoise),const SizedBox(width:8),Expanded(child:Text(text,textDirection:TextDirection.rtl,textAlign:TextAlign.right,style:const TextStyle(color:Color(0xFF171817),fontSize:12)))]);}
+import '../../../trip/presentation/pages/captain_arriving_page.dart';
+
+class TripHistoryPage extends StatelessWidget {
+ const TripHistoryPage({super.key});
+ String label(dynamic s)=>const {'accepted':'تم القبول','arrived':'وصل الكابتن','in_progress':'جارية','completed':'مكتملة','cancelled':'ملغاة','searching':'جاري البحث','expired':'انتهى البحث'}[s]??'غير محددة';
+ String address(dynamic v)=>v is Map?v['name']?.toString()??'—':'—';
+ @override
+ Widget build(BuildContext context){
+ final key=RiderSession.phoneKey;
+ return Scaffold(backgroundColor:AppColors.background,appBar:AppBar(title:const Text('رحلاتي')),body:Directionality(textDirection:TextDirection.rtl,child:key==null?const Center(child:Text('سجل الدخول أولاً')):StreamBuilder<DatabaseEvent>(
+ stream:FirebaseDatabase.instance.ref('rideRequests').orderByChild('riderPhoneKey').equalTo(key).onValue,
+ builder:(context,s){
+ if(s.hasError)return const Center(child:Text('تعذر تحميل سجل الرحلات، حاول لاحقاً'));
+ if(!s.hasData)return const Center(child:CircularProgressIndicator());
+ final rows=s.data!.snapshot.children.where((e)=>e.value is Map).toList();
+ rows.sort((a,b)=>(((b.value as Map)['createdAt'] as num?)??0).compareTo(((a.value as Map)['createdAt'] as num?)??0));
+ if(rows.isEmpty)return const Center(child:Text('لا توجد رحلات حتى الآن'));
+ return ListView.builder(padding:const EdgeInsets.all(16),itemCount:rows.length,itemBuilder:(context,i){
+ final d=rows[i].value as Map;final status=d['status'];final fare=d['finalFare']??d['fixedPrice']??d['indicativePrice']??'—';
+ final date=DateTime.fromMillisecondsSinceEpoch((d['createdAt'] as num?)?.toInt()??0);
+ return Card(color:Colors.white,margin:const EdgeInsets.only(bottom:12),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ Row(children:[Icon(d['vehicleType']=='car'?Icons.directions_car:Icons.two_wheeler,color:AppColors.navy),const SizedBox(width:8),Expanded(child:Text(label(status),style:const TextStyle(color:AppColors.navy,fontWeight:FontWeight.bold))),Text('$fare ج',style:const TextStyle(color:AppColors.navy,fontWeight:FontWeight.bold,fontSize:18))]),
+ const Divider(),Text('من: ${address(d['pickup'])}',style:const TextStyle(color:AppColors.textDark)),const SizedBox(height:8),Text('إلى: ${address(d['destination'])}',style:const TextStyle(color:AppColors.textDark)),const SizedBox(height:8),Text('${date.day}/${date.month}/${date.year} • ${d['distanceKm']??'—'} كم',style:const TextStyle(color:AppColors.textMutedDark)),
+ if(['accepted','arrived','in_progress'].contains(status))TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CaptainArrivingPage(rideId:rows[i].key!,captainName:d['acceptedDriverName']?.toString()??'الكابتن',vehicle:d['acceptedVehicle']?.toString()??'',eta:'—',price:'$fare',rating:(d['acceptedDriverRating'] as num?)?.toDouble()??0,destination:address(d['destination']),vehicleType:d['vehicleType']?.toString()??''))),child:const Text('متابعة الرحلة')),
+ ])));
+ });
+ })));
+ }
+}
