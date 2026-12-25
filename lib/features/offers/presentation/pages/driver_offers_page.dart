@@ -135,6 +135,7 @@ class DriverOffersPage extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) => CaptainArrivingPage(
+          rideId: rideId,
           captainName: (data['driverName'] ?? 'كابتن Yalla Go').toString(),
           vehicle: (data['vehicle'] ?? 'مركبة').toString(),
           eta: '${data['etaMinutes'] ?? '--'} د',
