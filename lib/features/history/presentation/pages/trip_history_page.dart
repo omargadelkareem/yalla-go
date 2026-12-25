@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../../../../core/session/rider_session.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -11,12 +12,12 @@ class TripHistoryPage extends StatelessWidget {
  @override
  Widget build(BuildContext context){
  final key=RiderSession.phoneKey;
- return Scaffold(backgroundColor:AppColors.background,appBar:AppBar(title:const Text('رحلاتي')),body:Directionality(textDirection:TextDirection.rtl,child:key==null?const Center(child:Text('سجل الدخول أولاً')):StreamBuilder<DatabaseEvent>(
- stream:FirebaseDatabase.instance.ref('rideRequests').orderByChild('riderPhoneKey').equalTo(key).onValue,
+ return Scaffold(backgroundColor:AppColors.background,appBar:AppBar(title:const Text('رحلاتي')),body:Directionality(textDirection:TextDirection.rtl,child:key==null?const Center(child:Text('سجل الدخول أولاً')):StreamBuilder<List<DataSnapshot>>(
+ stream:Stream.periodic(const Duration(seconds: 5)).startWithHistory(key),
  builder:(context,s){
  if(s.hasError)return const Center(child:Text('تعذر تحميل سجل الرحلات، حاول لاحقاً'));
  if(!s.hasData)return const Center(child:CircularProgressIndicator());
- final rows=s.data!.snapshot.children.where((e)=>e.value is Map).toList();
+ final rows=s.data!.where((e)=>e.value is Map && (e.value as Map)['riderPhoneKey']==key).toList();
  rows.sort((a,b)=>(((b.value as Map)['createdAt'] as num?)??0).compareTo(((a.value as Map)['createdAt'] as num?)??0));
  if(rows.isEmpty)return const Center(child:Text('لا توجد رحلات حتى الآن'));
  return ListView.builder(padding:const EdgeInsets.all(16),itemCount:rows.length,itemBuilder:(context,i){
@@ -29,5 +30,16 @@ class TripHistoryPage extends StatelessWidget {
  ])));
  });
  })));
+ }
+}
+
+extension _HistoryStream on Stream<int> {
+ Stream<List<DataSnapshot>> startWithHistory(String key) async* {
+   Future<List<DataSnapshot>> load() async {
+     final ids=(GetStorage().read<List>('rideIds_$key')??[]).whereType<String>();
+     return Future.wait(ids.map((id)=>FirebaseDatabase.instance.ref('rideRequests/$id').get()));
+   }
+   yield await load();
+   await for(final _ in this){yield await load();}
  }
 }
