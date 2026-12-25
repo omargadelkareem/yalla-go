@@ -23,6 +23,8 @@ class RideNotifications {
     watching=id;
     final owner=RiderSession.phoneKey;
     box.write('activeRide_$owner',id);
+    final ids=(box.read<List>('rideIds_$owner')??[]).whereType<String>().toList();
+    if(!ids.contains(id)){ids.insert(0,id);box.write('rideIds_$owner',ids);}
     sub=FirebaseDatabase.instance.ref('rideRequests/$id').onValue.listen((event) async {
       if(RiderSession.phoneKey!=owner || watching!=id)return;
       final d=event.snapshot.value;
