@@ -13,7 +13,7 @@ class TripHistoryPage extends StatelessWidget {
  Widget build(BuildContext context){
  final key=RiderSession.phoneKey;
  return Scaffold(backgroundColor:AppColors.background,appBar:AppBar(title:const Text('رحلاتي')),body:Directionality(textDirection:TextDirection.rtl,child:key==null?const Center(child:Text('سجل الدخول أولاً')):StreamBuilder<List<DataSnapshot>>(
- stream:Stream.periodic(const Duration(seconds: 5)).startWithHistory(key),
+ stream:Stream<int>.periodic(const Duration(seconds: 5), (i) => i).startWithHistory(key),
  builder:(context,s){
  if(s.hasError)return const Center(child:Text('تعذر تحميل سجل الرحلات، حاول لاحقاً'));
  if(!s.hasData)return const Center(child:CircularProgressIndicator());
