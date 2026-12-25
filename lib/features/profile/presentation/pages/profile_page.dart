@@ -14,9 +14,8 @@ class ProfilePage extends StatefulWidget{
 }
 class _ProfilePageState extends State<ProfilePage>{
  Future<void> edit() async{
- final controller=TextEditingController(text:RiderSession.name);
- final name=await showDialog<String>(context:context,builder:(c)=>AlertDialog(title:const Text('تعديل الاسم'),content:TextField(controller:controller,maxLength:80,decoration:const InputDecoration(labelText:'الاسم')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إلغاء')),FilledButton(onPressed:(){final n=controller.text.trim();if(n.length>=3)Navigator.pop(c,n);},child:const Text('حفظ'))]));
- controller.dispose();
+ String draft=RiderSession.name??'';
+ final name=await showDialog<String>(context:context,builder:(c)=>AlertDialog(title:const Text('تعديل الاسم'),content:TextFormField(initialValue:draft,onChanged:(v)=>draft=v,maxLength:80,decoration:const InputDecoration(labelText:'الاسم')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إلغاء')),FilledButton(onPressed:(){final n=draft.trim();if(n.length>=3)Navigator.pop(c,n);},child:const Text('حفظ'))]));
  if(name==null)return;
  final key=RiderSession.phoneKey,phone=RiderSession.phone;
  if(key==null||phone==null)return;
