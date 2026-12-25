@@ -470,6 +470,7 @@ class _LiveOffersSheetState extends State<_LiveOffersSheet> {
       _opening = true;
       _timer?.cancel();
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CaptainArrivingPage(
+        rideId: widget.rideId,
         captainName: (data['acceptedDriverName'] ?? 'كابتن Yalla Go').toString(),
         vehicle: (data['acceptedVehicle'] ?? 'مركبة').toString(),
         eta: '--',
