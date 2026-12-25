@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 
 import '../../../trip/presentation/pages/captain_arriving_page.dart';
 import '../../../../core/session/rider_session.dart';
+import '../../../../core/notifications/ride_notifications.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class RideOptionsPage extends StatefulWidget {
@@ -463,6 +464,7 @@ class _LiveOffersSheetState extends State<_LiveOffersSheet> {
   @override
   void initState() {
     super.initState();
+    RideNotifications.watch(widget.rideId);
     _startCountdown();
     _subscription = _ref.onValue.listen((event) {
       final data = event.snapshot.value;
