@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get_storage/get_storage.dart';
@@ -12,8 +13,10 @@ class RideNotifications {
   static String get key => 'rideNotifications_${RiderSession.phoneKey}';
   static List<Map<String,dynamic>> get items => (box.read<List>(key) ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
   static Future<void> init() async {
+    try {
     await plugin.initialize(const InitializationSettings(android:AndroidInitializationSettings('@mipmap/ic_launcher')));
     await plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+    } catch (e) { debugPrint('Ride notification init: $e'); }
     final id=box.read<String>('activeRide_${RiderSession.phoneKey}');
     if(id!=null && RiderSession.hasUser) watch(id);
   }
@@ -39,10 +42,10 @@ class RideNotifications {
         final body=status=='accepted'?'الكابتن في الطريق إليك':status=='completed'?'شكراً لاستخدام Yalla Go':title;
         list.insert(0,{'id':eventId,'title':title,'body':body,'time':DateTime.now().millisecondsSinceEpoch,'read':false});
         await box.write(key,list.take(100).toList());
-        try{await plugin.show(eventId.hashCode & 0x7fffffff,title,body,const NotificationDetails(android:AndroidNotificationDetails('ride_updates','تحديثات الرحلة',importance:Importance.high,priority:Priority.high)));}catch(_){}
+        try{await plugin.show(eventId.hashCode & 0x7fffffff,title,body,const NotificationDetails(android:AndroidNotificationDetails('ride_updates','تحديثات الرحلة',importance:Importance.high,priority:Priority.high,playSound:true)));}catch(e){debugPrint('Ride notification show: $e');}
       }
       if(status=='completed'||status=='cancelled'){await box.remove('activeRide_$owner');await sub?.cancel();watching=null;}
-    },onError:(Object e){});
+    },onError:(Object e){debugPrint('Ride notification listener: $e');});
   }
   static Future<void> markRead() => box.write(key,items.map((e)=>{...e,'read':true}).toList());
   static void stop(){sub?.cancel();sub=null;watching=null;}
