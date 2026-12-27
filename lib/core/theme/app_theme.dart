@@ -7,6 +7,10 @@ abstract final class AppTheme {
     final textTheme = GoogleFonts.cairoTextTheme();
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: _RiderTransitions(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      }),
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.background,
       fontFamily: GoogleFonts.cairo().fontFamily,
@@ -39,5 +43,15 @@ abstract final class AppTheme {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),borderSide: const BorderSide(color: AppColors.turquoise,width: 1.5)),
       ),
     );
+  }
+}
+
+class _RiderTransitions extends PageTransitionsBuilder {
+  const _RiderTransitions();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    final motion = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(opacity: motion, child: SlideTransition(position: motion.drive(Tween<Offset>(begin: const Offset(0.035, 0.015), end: Offset.zero)), child: child));
   }
 }
