@@ -225,7 +225,7 @@ class _HomePageState extends State<HomePage> {
                 Positioned(
                   left: 16,
                   bottom: 16,
-                  child: _LocationStatus(locating: locating, label: locationText),
+                  child: AnimatedSwitcher(duration: const Duration(milliseconds: 240), child: KeyedSubtree(key: ValueKey(locationText), child: _LocationStatus(locating: locating, label: locationText))),
                 ),
                 Positioned(
                   right: 16,
