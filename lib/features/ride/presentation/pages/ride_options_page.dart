@@ -371,7 +371,7 @@ class _RideOptionsPageState extends State<RideOptionsPage> {
               color: const Color(0xB3062B46),
               child: SafeArea(child: Center(child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: _LiveOffersSheet(rideId: activeRideId!, destination: widget.destination, vehicleType: selected),
+                child: TweenAnimationBuilder<double>(tween: Tween(begin: 0.0, end: 1.0), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic, builder: (context, value, child) => Opacity(opacity: value, child: Transform.translate(offset: Offset(0, 16 * (1-value)), child: child)), child: _LiveOffersSheet(rideId: activeRideId!, destination: widget.destination, vehicleType: selected)),
               ))),
             )),
         ],
@@ -557,14 +557,17 @@ class _RideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFFE8FAFB) : AppColors.surfaceSoft,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 230),
+          curve: Curves.easeInOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
+            color: selected ? const Color(0xFFE8FAFB) : AppColors.surfaceSoft,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: selected ? AppColors.turquoise : Colors.transparent,
