@@ -42,7 +42,7 @@ class _CaptainArrivingPageState extends State<CaptainArrivingPage> {
             ]),
             RichAttributionWidget(attributions:const [TextSourceAttribution('OpenStreetMap contributors'),TextSourceAttribution('Geoapify')]),
           ]),
-          Positioned(top:12,left:16,right:16,child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFF062B46),borderRadius:BorderRadius.circular(16)),child:Text(title,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:18)))),
+          Positioned(top:12,left:16,right:16,child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFF062B46),borderRadius:BorderRadius.circular(16)),child:AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(title,key:ValueKey(title),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:18))))),
         ])),
         Padding(padding:const EdgeInsets.all(20),child:Directionality(textDirection:TextDirection.rtl,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(d['acceptedDriverName']?.toString()??widget.captainName,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text('${d['acceptedVehicle']??widget.vehicle} • ${d['acceptedDriverPlate']??widget.plate}'),trailing:Text('${d['finalFare']??d['fixedPrice']??widget.price} ج')),
